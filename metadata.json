@@ -1,0 +1,8 @@
+{
+  "name": "SynBioFlux Studio",
+  "description": "Metabolic engineering and real-time kinetic pathway simulator for bioreactor optimization, enzyme regulation, and yield analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

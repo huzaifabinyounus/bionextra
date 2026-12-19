@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SynBioFlux - Metabolic Engineering & Pathway Simulator</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bio: {
+              bg: '#090d16',
+              card: 'rgba(15, 23, 42, 0.75)',
+              border: 'rgba(56, 189, 248, 0.2)',
+              cyan: '#06b6d4',
+              teal: '#14b8a6',
+              green: '#10b981',
+              amber: '#f59e0b',
+              rose: '#f43f5e',
+              purple: '#a855f7',
+              node: '#1e293b'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #060911;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Glassmorphic Cards */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.15);
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    }
+    
+    .glass-card {
+      background: rgba(30, 41, 59, 0.6);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Neon Accents & Glows */
+    .glow-cyan {
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+    }
+    .glow-amber {
+      box-shadow: 0 0 15px rgba(245, 158, 11, 0.3);
+    }
+    .glow-rose {
+      box-shadow: 0 0 15px rgba(244, 63, 94, 0.3);
+    }
+    
+    /* Animated Flow Particles */
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -40;
+      }
+    }
+    .flow-line {
+      stroke-dasharray: 6, 6;
+      animation: dash 1.5s linear infinite;
+    }
+    
+    /* Pulse for Bottlenecks */
+    @keyframes pulse-red {
+      0%, 100% { stroke: #f43f5e; stroke-width: 4; filter: drop-shadow(0 0 8px #f43f5e); }
+      50% { stroke: #881337; stroke-width: 2; filter: drop-shadow(0 0 2px #881337); }
+    }
+    .bottleneck-pulse {
+      animation: pulse-red 1.2s infinite;
+    }
+
+    /* Custom Tooltip Styling */
+    .tooltip-container {
+      position: relative;
+    }
+    .tooltip-text {
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+    .tooltip-container:hover .tooltip-text {
+      visibility: visible;
+      opacity: 1;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-[#060911] text-slate-100">
+
+  <!-- Top Navigation Header -->
+  <header class="h-16 border-b border-slate-800 bg-slate-950/80 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between z-30 sticky top-0">
+    <div class="flex items-center space-x-3">
+      <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <i class="fa-solid font-bold text-lg text-slate-950 fa-dna"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-lg tracking-wide bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400">
+          SynBioFlux Studio
+        </h1>
+        <p class="text-xs text-slate-400 flex items-center gap-1">
+          <span>Metabolic Pathway & Kinetic Simulator</span>
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ml-1"></span>
+          <span class="text-[10px] text-emerald-400 font-mono">v2.4 Live</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Presets & Global Actions -->
+    <div class="flex items-center space-x-2 sm:space-x-4">
+      <div class="hidden md:flex items-center space-x-2 bg-slate-900/90 border border-slate-800 p-1 rounded-xl">
+        <span class="text-xs text-slate-400 pl-2 font-medium"><i class="fa-solid fa-flask-vial mr-1 text-cyan-400"></i> Presets:</span>
+        <button onclick="loadPreset('wildtype')" class="preset-btn px-2.5 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-medium">Wild Type</button>
+        <button onclick="loadPreset('ethanol')" class="preset-btn px-2.5 py-1 text-xs rounded-lg hover:bg-slate-700 text-slate-300 transition">Bioethanol</button>
+        <button onclick="loadPreset('terpene')" class="preset-btn px-2.5 py-1 text-xs rounded-lg hover:bg-slate-700 text-slate-300 transition">Terpene High-Yield</button>
+        <button onclick="loadPreset('lactate')" class="preset-btn px-2.5 py-1 text-xs rounded-lg hover:bg-slate-700 text-slate-300 transition">Lactate Overflow</button>
+      </div>
+
+      <div class="flex items-center space-x-2">
+        <button id="playPauseBtn" onclick="toggleSimulation()" class="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition flex items-center space-x-1.5 shadow-md shadow-cyan-500/20">
+          <i class="fa-solid fa-pause" id="playIcon"></i>
+          <span id="playText">Pause</span>
+        </button>
+        <button onclick="resetSimulation()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition" title="Reset Simulation">
+          <i class="fa-solid fa-rotate-right px-1"></i>
+        </button>
+        <button onclick="openReportModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-500/30 text-xs font-medium transition flex items-center gap-1.5">
+          <i class="fa-solid fa-file-lines"></i>
+          <span class="hidden sm:inline">Report</span>
+        </button>
+        <button onclick="toggleTutorial()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs transition" title="Interactive Guide">
+          <i class="fa-solid fa-circle-question px-1"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Grid Content Area -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4 max-w-[1920px] mx-auto w-full">
+    
+    <!-- LEFT PANEL: Global Inputs & Gene Editing / Knockout Controls (3 Cols) -->
+    <section class="lg:col-span-3 flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-5rem)] pr-1">
+      
+      <!-- Environmental & Feedstock Settings -->
+      <div class="glass-panel rounded-2xl p-4 border border-slate-800">
+        <h2 class="text-sm font-semibold text-slate-200 flex items-center justify-between mb-3 border-b border-slate-800/80 pb-2">
+          <span><i class="fa-solid fa-sliders text-cyan-400 mr-2"></i>Bioreactor Conditions</span>
+          <span class="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800">Batch Phase</span>
+        </h2>
+        
+        <div class="space-y-4 text-xs">
+          <!-- Glucose Feed Rate -->
+          <div>
+            <div class="flex justify-between text-slate-300 mb-1">
+              <span class="tooltip-container cursor-help">
+                Glucose Influx ($S_{in}$)
+                <i class="fa-solid fa-circle-info text-[10px] text-slate-500 ml-0.5"></i>
+                <span class="tooltip-text absolute bottom-full left-0 mb-1 w-48 p-2 bg-slate-900 border border-slate-700 text-slate-300 text-[10px] rounded shadow-xl z-50">
+                  Rate of primary carbon substrate feeding into the cytoplasm (mmol/gDCW/h).
+                </span>
+              </span>
+              <span id="glucoseVal" class="font-mono text-cyan-400">10.0 mmol/h</span>
+            </div>
+            <input type="range" id="glucoseSlider" min="0" max="25" step="0.5" value="10" oninput="updateEnvConditions()" class="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+          </div>
+
+          <!-- Oxygen Supply Rate -->
+          <div>
+            <div class="flex justify-between text-slate-300 mb-1">
+              <span class="tooltip-container cursor-help">
+                Oxygen Supply ($O_2$)
+                <i class="fa-solid fa-circle-info text-[10px] text-slate-500 ml-0.5"></i>
+                <span class="tooltip-text absolute bottom-full left-0 mb-1 w-48 p-2 bg-slate-900 border border-slate-700 text-slate-300 text-[10px] rounded shadow-xl z-50">
+                  Controls respiration state. Low levels trigger anaerobic overflow fermentation pathways.
+                </span>
+              </span>
+              <span id="oxygenVal" class="font-mono text-cyan-400">8.0 mmol/h</span>
+            </div>
+            <input type="range" id="oxygenSlider" min="0" max="15" step="0.5" value="8" oninput="updateEnvConditions()" class="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+          </div>
+
+          <!-- Aerobic Status Banner -->
+          <div id="respirationModeBadge" class="p-2 rounded-xl bg-cyan-950/40 border border-cyan-800/50 flex items-center justify-between">
+            <span class="text-slate-400 font-medium">Metabolic State:</span>
+            <span id="modeText" class="font-mono font-semibold text-teal-300">Aerobic Respiration</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Enzyme Overexpression & Knockout (KO) Panel -->
+      <div class="glass-panel rounded-2xl p-4 border border-slate-800 flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3 border-b border-slate-800/80 pb-2">
+          <h2 class="text-sm font-semibold text-slate-200">
+            <i class="fa-solid fa-dna text-teal-400 mr-2"></i>Enzyme Regulation & KOs
+          </h2>
+          <button onclick="resetEnzymes()" class="text-[10px] text-slate-400 hover:text-cyan-400 transition">Reset All</button>
+        </div>
+
+        <div id="enzymeControlList" class="space-y-3 overflow-y-auto pr-1 flex-1 text-xs">
+          <!-- Dynamically Generated Enzyme Control Cards -->
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANEL: Interactive Pathway Map / Canvas (6 Cols) -->
+    <section class="lg:col-span-6 flex flex-col gap-3 h-[600px] lg:h-auto">
+      <div class="glass-panel rounded-2xl p-3 border border-slate-800 flex-1 flex flex-col relative overflow-hidden">
+        
+        <!-- Canvas Top Bar -->
+        <div class="flex items-center justify-between mb-2 px-2 z-10">
+          <div class="flex items-center space-x-2">
+            <span class="text-xs font-semibold text-slate-300">Central Metabolism Map</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Click node for details</span>
+          </div>
+
+          <div class="flex items-center space-x-3 text-[11px] text-slate-400">
+            <div class="flex items-center space-x-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+              <span>Native</span>
+            </div>
+            <div class="flex items-center space-x-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+              <span>Heterologous</span>
+            </div>
+            <div class="flex items-center space-x-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <span>Knockout</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SVG Visual Pathway Visualizer Canvas -->
+        <div class="relative flex-1 w-full h-full bg-slate-950/60 rounded-xl border border-slate-800/80 overflow-hidden" id="pathwayContainer">
+          
+          <!-- Compartment Overlay BG Labels -->
+          <div class="absolute inset-x-0 top-0 h-[62%] border-b border-dashed border-slate-700/50 bg-slate-900/20 pointer-events-none p-3">
+            <span class="text-[10px] font-mono tracking-wider text-slate-500 uppercase bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
+              <i class="fa-solid fa-shapes mr-1"></i>Cytoplasm (Cytosol)
+            </span>
+          </div>
+          <div class="absolute inset-x-0 bottom-0 h-[38%] bg-indigo-950/10 pointer-events-none p-3">
+            <span class="text-[10px] font-mono tracking-wider text-indigo-400/70 uppercase bg-indigo-950/40 px-2 py-1 rounded border border-indigo-900/40">
+              <i class="fa-solid fa-microscope mr-1"></i>Mitochondrion Matrix
+            </span>
+          </div>
+
+          <!-- SVG Canvas for Flux Connection Lines -->
+          <svg id="pathwaySvg" class="absolute inset-0 w-full h-full pointer-events-none z-0">
+            <defs>
+              <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#14b8a6" />
+              </linearGradient>
+              <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#a855f7" />
+                <stop offset="100%" stop-color="#ec4899" />
+              </linearGradient>
+            </defs>
+            <!-- SVG Paths rendered dynamically by JS -->
+          </svg>
+
+          <!-- Pathway DOM Overlay Nodes -->
+          <div id="pathwayNodes" class="absolute inset-0 z-10">
+            <!-- Dynamically Positioned Nodes for Substrates & Enzymes -->
+          </div>
+
+          <!-- Rate Limiting Bottleneck Warning Floating Toast -->
+          <div id="bottleneckBanner" class="absolute bottom-3 left-3 right-3 p-2 bg-rose-950/80 border border-rose-500/50 rounded-xl text-rose-200 text-xs flex items-center justify-between hidden backdrop-blur-md shadow-lg z-20">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-triangle-exclamation text-rose-400 text-sm animate-bounce"></i>
+              <span><strong>Metabolic Bottleneck Detected:</strong> <span id="bottleneckName">PDC Step</span> is limiting target flux!</span>
+            </div>
+            <button onclick="focusEnzymeControl()" class="px-2 py-1 bg-rose-800 hover:bg-rose-700 text-white rounded text-[10px] font-medium transition">Fix Rate Step</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Live Simulation Charts & Analytics Dashboard (3 Cols) -->
+    <section class="lg:col-span-3 flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-5rem)]">
+      
+      <!-- Live Metrics KPI Cards -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="glass-card p-3 rounded-xl border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-medium">Target Production</p>
+          <p id="targetYieldMetric" class="text-lg font-bold font-mono text-cyan-400 mt-0.5">0.00 <span class="text-xs text-slate-400 font-sans">g/L</span></p>
+          <span id="targetYieldRate" class="text-[10px] text-emerald-400 font-mono">+0.00 g/L/h</span>
+        </div>
+
+        <div class="glass-card p-3 rounded-xl border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-medium">Biomass Growth ($ \mu $)</p>
+          <p id="growthRateMetric" class="text-lg font-bold font-mono text-teal-300 mt-0.5">0.32 <span class="text-xs text-slate-400 font-sans">h⁻¹</span></p>
+          <span class="text-[10px] text-slate-400">Specific Growth</span>
+        </div>
+
+        <div class="glass-card p-3 rounded-xl border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-medium">Cellular Energy Pool</p>
+          <p id="atpLevelMetric" class="text-lg font-bold font-mono text-amber-400 mt-0.5">85% <span class="text-xs text-slate-400 font-sans">ATP</span></p>
+          <span class="text-[10px] text-amber-500 font-mono">High Energy Charge</span>
+        </div>
+
+        <div class="glass-card p-3 rounded-xl border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-medium">Redox Balance</p>
+          <p id="nadphMetric" class="text-lg font-bold font-mono text-purple-400 mt-0.5">1.42 <span class="text-xs text-slate-400 font-sans">ratio</span></p>
+          <span class="text-[10px] text-slate-400">NADH / NAD⁺</span>
+        </div>
+      </div>
+
+      <!-- Live Chart 1: Substrate vs Yield -->
+      <div class="glass-panel rounded-2xl p-3 border border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-semibold text-slate-200">
+            <i class="fa-solid fa-chart-line text-cyan-400 mr-1.5"></i>Production Dynamics
+          </h3>
+          <span class="text-[10px] text-slate-400 font-mono">g/L vs Time (h)</span>
+        </div>
+        <div class="h-44 w-full">
+          <canvas id="yieldChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Live Chart 2: Energy & Redox Balance -->
+      <div class="glass-panel rounded-2xl p-3 border border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-semibold text-slate-200">
+            <i class="fa-solid fa-bolt text-amber-400 mr-1.5"></i>Cofactor & Energy Pools
+          </h3>
+          <span class="text-[10px] text-slate-400 font-mono">% Concentration</span>
+        </div>
+        <div class="h-44 w-full">
+          <canvas id="energyChart"></canvas>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Inspection Details Modal for Substrates / Enzymes -->
+  <div id="nodeDetailModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="glass-panel bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex items-center space-x-3 mb-4">
+        <div id="modalIcon" class="w-12 h-12 rounded-xl bg-cyan-950 border border-cyan-800 text-cyan-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-flask"></i>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-white">Substrate Inspection</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-400 font-mono">KEGG ID: C00031</p>
+        </div>
+      </div>
+
+      <div id="modalBody" class="space-y-3 text-xs text-slate-300">
+        <!-- Content injected dynamically -->
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button onclick="closeModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-medium transition">Close Details</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Engineering Summary Report Modal -->
+  <div id="reportModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="glass-panel bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
+      <button onclick="closeReportModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex items-center space-x-3 mb-4 border-b border-slate-800 pb-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-950 border border-teal-800 text-teal-400 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-file-contract"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Metabolic Engineering Analysis Report</h3>
+          <p class="text-xs text-slate-400 font-mono">Strain Optimization & Yield Summary</p>
+        </div>
+      </div>
+
+      <div id="reportContent" class="space-y-4 text-xs text-slate-300 overflow-y-auto pr-2 flex-1">
+        <!-- Dynamic Report Generated Here -->
+      </div>
+
+      <div class="mt-6 pt-3 border-t border-slate-800 flex items-center justify-between">
+        <div class="flex space-x-2">
+          <button onclick="exportConfig('json')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-800 rounded-xl text-xs font-medium transition">
+            <i class="fa-solid fa-download mr-1"></i>Export JSON
+          </button>
+          <button onclick="exportConfig('csv')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-teal-400 border border-teal-800 rounded-xl text-xs font-medium transition">
+            <i class="fa-solid fa-file-csv mr-1"></i>Export Kinetic Data
+          </button>
+        </div>
+        <button onclick="closeReportModal()" class="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs transition">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Tutorial / Help Overlay -->
+  <div id="tutorialOverlay" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="glass-panel bg-slate-900 border border-cyan-500/30 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+      <div class="flex items-center space-x-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-lightbulb"></i>
+        </div>
+        <h3 class="text-base font-bold text-white">Welcome to SynBioFlux Studio</h3>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300">
+        <p>This application models central metabolic pathways and heterologous bio-production in real-time using kinetic Michaelis-Menten rate equations.</p>
+        <ul class="space-y-2 list-disc list-inside text-slate-400">
+          <li><strong class="text-cyan-400">Bioreactor Controls:</strong> Adjust Glucose substrate feed rate & Oxygen supply to switch between Aerobic and Anaerobic Fermentation.</li>
+          <li><strong class="text-teal-400">Gene Knockouts & Expression:</strong> Knock out competing pathways (e.g. LDH or ADH) or overexpress target synthetic enzymes (e.g. Terpene Synthase).</li>
+          <li><strong class="text-amber-400">Bottleneck Indicators:</strong> Watch out for red glowing pathways indicating enzymatic bottlenecks that limit flux yield.</li>
+        </ul>
+      </div>
+      <button onclick="toggleTutorial()" class="mt-5 w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs transition">
+        Start Engineering Simulation
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       SYN BIO FLUX KINETICS & PATHWAY ENGINE
+       ========================================================================== */
+
+    // Metabolic Pathway Data Structure
+    const PATHWAY_DATA = {
+      nodes: [
+        { id: 'GLU', name: 'Glucose', type: 'substrate', compartment: 'cytoplasm', x: 10, y: 15, formula: 'C6H12O6', kegg: 'C00031' },
+        { id: 'G6P', name: 'Glucose-6-P', type: 'intermediate', compartment: 'cytoplasm', x: 28, y: 15, formula: 'C6H13O9P', kegg: 'C00092' },
+        { id: 'PYR', name: 'Pyruvate', type: 'intermediate', compartment: 'cytoplasm', x: 50, y: 15, formula: 'C3H3O3⁻', kegg: 'C00022' },
+        { id: 'LAC', name: 'Lactate', type: 'byproduct', compartment: 'cytoplasm', x: 72, y: 5, formula: 'C3H5O3⁻', kegg: 'C00186' },
+        { id: 'ETH', name: 'Ethanol', type: 'target', compartment: 'cytoplasm', x: 72, y: 28, formula: 'C2H6O', kegg: 'C00469' },
+        { id: 'MEV', name: 'Mevalonate (Terpene)', type: 'target', compartment: 'cytoplasm', x: 50, y: 42, formula: 'C6H12O4', kegg: 'C00418' },
+        { id: 'ACCOA_M', name: 'Acetyl-CoA (Mito)', type: 'intermediate', compartment: 'mitochondria', x: 30, y: 72, formula: 'C23H38N7O17P3S', kegg: 'C00024' },
+        { id: 'CIT', name: 'Citrate (TCA)', type: 'intermediate', compartment: 'mitochondria', x: 60, y: 72, formula: 'C6H5O7³⁻', kegg: 'C00158' }
+      ],
+      enzymes: [
+        { id: 'HK_PFK', name: 'Hexokinase & PFK', code: 'HK/PFK', from: 'GLU', to: 'G6P', vmax: 12.0, km: 0.15, expr: 100, isKO: false, type: 'native', role: 'Glycolysis Initiation' },
+        { id: 'PYK', name: 'Pyruvate Kinase', code: 'PYK', from: 'G6P', to: 'PYR', vmax: 15.0, km: 0.20, expr: 100, isKO: false, type: 'native', role: 'Pyruvate Synthesis' },
+        { id: 'LDH', name: 'Lactate Dehydrogenase', code: 'LDH', from: 'PYR', to: 'LAC', vmax: 8.0, km: 0.40, expr: 40, isKO: false, type: 'native', role: 'Anaerobic Lactate Branch' },
+        { id: 'PDC_ADH', name: 'PDC & ADH Pathway', code: 'PDC+ADH', from: 'PYR', to: 'ETH', vmax: 10.0, km: 0.30, expr: 100, isKO: false, type: 'native', role: 'Ethanol Fermentation Route' },
+        { id: 'HMGR', name: 'HMG-CoA Reductase (Syn)', code: 'tHMGR', from: 'PYR', to: 'MEV', vmax: 6.0, km: 0.10, expr: 80, isKO: false, type: 'heterologous', role: 'Synthetic Terpene Engine' },
+        { id: 'PDH', name: 'Pyruvate Dehydrog.', code: 'PDH', from: 'PYR', to: 'ACCOA_M', vmax: 14.0, km: 0.25, expr: 100, isKO: false, type: 'native', role: 'Mitochondrial Import' },
+        { id: 'CS', name: 'Citrate Synthase', code: 'CS', from: 'ACCOA_M', to: 'CIT', vmax: 12.0, km: 0.20, expr: 100, isKO: false, type: 'native', role: 'TCA Respiration' }
+      ]
+    };
+
+    // State Variables
+    let isRunning = true;
+    let timeStep = 0;
+    let envState = {
+      glucoseIn: 10.0,
+      oxygen: 8.0,
+      mode: 'Aerobic'
+    };
+    
+    let simData = {
+      substrates: { GLU: 10.0, G6P: 2.0, PYR: 1.5, LAC: 0.2, ETH: 0.1, MEV: 0.05, ACCOA_M: 1.0, CIT: 1.2 },
+      targetYield: 0.0,
+      biomass: 0.1,
+      growthRate: 0.32,
+      atpPool: 85.0, // %
+      nadhRatio: 1.2,
+      rates: {},
+      bottleneck: null
+    };
+
+    // Charts references
+    let yieldChart, energyChart;
+
+    /* ==========================================================================
+       INITIALIZATION & CANVAS DRAWING
+       ========================================================================== */
+
+    window.onload = function() {
+      renderEnzymeControls();
+      renderPathwayCanvas();
+      initCharts();
+      startSimulationLoop();
+      
+      window.addEventListener('resize', renderPathwayCanvas);
+    };
+
+    function renderEnzymeControls() {
+      const container = document.getElementById('enzymeControlList');
+      container.innerHTML = '';
+
+      PATHWAY_DATA.enzymes.forEach(enz => {
+        const card = document.createElement('div');
+        card.className = `glass-card p-2.5 rounded-xl border ${enz.isKO ? 'border-rose-900/50 bg-rose-950/10' : 'border-slate-800'} transition-all`;
+        card.id = `enz-card-${enz.id}`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center space-x-2">
+              <span class="w-2 h-2 rounded-full ${enz.type === 'heterologous' ? 'bg-purple-400' : 'bg-cyan-400'}"></span>
+              <span class="font-medium text-slate-200 text-xs">${enz.name}</span>
+              <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">${enz.code}</span>
+            </div>
+            <button onclick="toggleKO('${enz.id}')" class="px-2 py-0.5 rounded text-[10px] font-mono ${enz.isKO ? 'bg-rose-600 text-white font-bold' : 'bg-slate-800 text-slate-400 hover:text-slate-200'} transition">
+              ${enz.isKO ? 'KNOCKOUT' : 'KO'}
+            </button>
+          </div>
+          <div class="flex items-center space-x-2">
+            <input type="range" id="slider-${enz.id}" min="0" max="300" step="5" value="${enz.expr}" 
+              ${enz.isKO ? 'disabled' : ''} oninput="updateEnzymeExpr('${enz.id}', this.value)"
+              class="w-full accent-teal-400 h-1 bg-slate-800 rounded cursor-pointer disabled:opacity-30">
+            <span id="expr-val-${enz.id}" class="font-mono text-[10px] w-10 text-right ${enz.isKO ? 'text-rose-400' : 'text-teal-300'}">${enz.isKO ? '0%' : enz.expr + '%'}</span>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderPathwayCanvas() {
+      const svg = document.getElementById('pathwaySvg');
+      const nodesContainer = document.getElementById('pathwayNodes');
+      const container = document.getElementById('pathwayContainer');
+      
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      // Clear SVG
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#06b6d4" />
+            <stop offset="100%" stop-color="#14b8a6" />
+          </linearGradient>
+        </defs>
+      `;
+      nodesContainer.innerHTML = '';
+
+      // Draw Edges (Enzyme Steps)
+      PATHWAY_DATA.enzymes.forEach(enz => {
+        const fromNode = PATHWAY_DATA.nodes.find(n => n.id === enz.from);
+        const toNode = PATHWAY_DATA.nodes.find(n => n.id === enz.to);
+
+        if (fromNode && toNode) {
+          const x1 = (fromNode.x / 100) * width;
+          const y1 = (fromNode.y / 100) * height;
+          const x2 = (toNode.x / 100) * width;
+          const y2 = (toNode.y / 100) * height;
+
+          const isBottleneck = simData.bottleneck === enz.id;
+          const currentRate = simData.rates[enz.id] || 0;
+          const strokeWidth = enz.isKO ? 1.5 : Math.max(2, Math.min(6, currentRate * 0.8));
+
+          // Base Path Line
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          const midX = (x1 + x2) / 2;
+          const midY = (y1 + y2) / 2;
+          
+          // Curved path calculation
+          const pathD = `M ${x1} ${y1} Q ${midX} ${midY} ${x2} ${y2}`;
+          line.setAttribute('d', pathD);
+          line.setAttribute('stroke', enz.isKO ? '#334155' : isBottleneck ? '#f43f5e' : enz.type === 'heterologous' ? '#a855f7' : '#06b6d4');
+          line.setAttribute('stroke-width', strokeWidth);
+          line.setAttribute('fill', 'none');
+          if (enz.isKO) line.setAttribute('stroke-dasharray', '4,4');
+          if (isBottleneck) line.setAttribute('class', 'bottleneck-pulse');
+          svg.appendChild(line);
+
+          // Flow Animated Dots Overlay
+          if (!enz.isKO && currentRate > 0.1) {
+            const flowLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            flowLine.setAttribute('d', pathD);
+            flowLine.setAttribute('stroke', '#5eead4');
+            flowLine.setAttribute('stroke-width', strokeWidth * 0.7);
+            flowLine.setAttribute('fill', 'none');
+            flowLine.setAttribute('class', 'flow-line');
+            flowLine.style.animationDuration = `${Math.max(0.3, 2.0 - currentRate * 0.2)}s`;
+            svg.appendChild(flowLine);
+          }
+
+          // Enzyme Label Node Midpoint
+          const enzLabel = document.createElement('div');
+          enzLabel.className = `absolute z-20 px-1.5 py-0.5 rounded text-[9px] font-mono cursor-pointer transition transform -translate-x-1/2 -translate-y-1/2 ${
+            enz.isKO ? 'bg-rose-950 text-rose-400 border border-rose-800' : isBottleneck ? 'bg-rose-600 text-white font-bold animate-pulse' : 'bg-slate-900/90 text-cyan-300 border border-slate-700 hover:border-cyan-400'
+          }`;
+          enzLabel.style.left = `${midX}px`;
+          enzLabel.style.top = `${midY}px`;
+          enzLabel.innerHTML = `${enz.code}`;
+          enzLabel.onclick = () => inspectNode(enz, 'enzyme');
+          nodesContainer.appendChild(enzLabel);
+        }
+      });
+
+      // Draw Substrate DOM Nodes
+      PATHWAY_DATA.nodes.forEach(node => {
+        const nx = (node.x / 100) * width;
+        const ny = (node.y / 100) * height;
+
+        const nodeEl = document.createElement('div');
+        nodeEl.className = `absolute z-10 px-2.5 py-1.5 rounded-xl border shadow-lg cursor-pointer transform -translate-x-1/2 -translate-y-1/2 transition-all hover:scale-105 ${
+          node.type === 'target' ? 'bg-teal-950/90 border-teal-500 text-teal-200 glow-cyan' :
+          node.type === 'byproduct' ? 'bg-rose-950/70 border-rose-600 text-rose-200' :
+          'bg-slate-900/90 border-slate-700 text-slate-200 hover:border-cyan-400'
+        }`;
+        nodeEl.style.left = `${nx}px`;
+        nodeEl.style.top = `${ny}px`;
+
+        const conc = (simData.substrates[node.id] || 0).toFixed(2);
+
+        nodeEl.innerHTML = `
+          <div class="flex items-center space-x-1.5">
+            <span class="font-bold text-xs">${node.name}</span>
+            <span class="text-[9px] font-mono opacity-60">${node.formula}</span>
+          </div>
+          <div class="text-[10px] font-mono text-cyan-400 font-semibold">${conc} <span class="text-[8px] text-slate-400">mM</span></div>
+        `;
+        nodeEl.onclick = () => inspectNode(node, 'substrate');
+        nodesContainer.appendChild(nodeEl);
+      });
+    }
+
+    /* ==========================================================================
+       REAL-TIME KINETIC SIMULATION ENGINE
+       ========================================================================== */
+
+    function stepSimulation() {
+      if (!isRunning) return;
+
+      timeStep += 0.1;
+
+      // 1. Environmental Controls Modulation
+      const gluIn = envState.glucoseIn;
+      const o2 = envState.oxygen;
+      envState.mode = o2 > 3.0 ? 'Aerobic' : 'Anaerobic Fermentation';
+      document.getElementById('modeText').innerText = envState.mode;
+
+      // 2. Compute Enzymatic Fluxes (v = Vmax * [S] / (Km + [S]) * (Expr / 100))
+      let rates = {};
+
+      PATHWAY_DATA.enzymes.forEach(enz => {
+        if (enz.isKO) {
+          rates[enz.id] = 0;
+          return;
+        }
+
+        const substrateConc = simData.substrates[enz.from] || 0;
+        const exprFactor = enz.expr / 100.0;
+        
+        // Base Michaelis-Menten Velocity
+        let v = (enz.vmax * exprFactor * substrateConc) / (enz.km + substrateConc);
+
+        // Environmental / Oxygen Regulation Modulators
+        if (enz.id === 'PDH' && envState.mode === 'Anaerobic Fermentation') {
+          v *= 0.15; // Inhibited under hypoxia
+        }
+        if (enz.id === 'PDC_ADH' && envState.mode === 'Anaerobic Fermentation') {
+          v *= 1.8; // Upregulated overflow
+        }
+
+        rates[enz.id] = Math.max(0, v);
+      });
+
+      simData.rates = rates;
+
+      // 3. Update Substrate Pools Differential Equations (dS/dt)
+      simData.substrates.GLU = Math.max(0.1, simData.substrates.GLU + (gluIn * 0.1) - (rates.HK_PFK * 0.08));
+      simData.substrates.G6P = Math.max(0.05, simData.substrates.G6P + (rates.HK_PFK * 0.08) - (rates.PYK * 0.08));
+      simData.substrates.PYR = Math.max(0.05, simData.substrates.PYR + (rates.PYK * 0.08) - ((rates.LDH + rates.PDC_ADH + rates.HMGR + rates.PDH) * 0.05));
+      
+      // Target & Byproducts accumulation
+      simData.substrates.LAC += rates.LDH * 0.04;
+      simData.substrates.ETH += rates.PDC_ADH * 0.05;
+      simData.substrates.MEV += rates.HMGR * 0.06;
+      simData.substrates.ACCOA_M += (rates.PDH * 0.05) - (rates.CS * 0.05);
+
+      // Determine Primary Target Output
+      const ethYield = simData.substrates.ETH;
+      const mevYield = simData.substrates.MEV;
+      const activeTarget = mevYield > ethYield ? mevYield : ethYield;
+      simData.targetYield = activeTarget;
+
+      // 4. Rate-Limiting Step Detection
+      detectBottlenecks(rates);
+
+      // 5. Energy Pool Updates (ATP / NADPH)
+      const respFactor = envState.mode === 'Aerobic' ? 1.2 : 0.4;
+      simData.atpLevel = Math.min(100, Math.max(20, 50 + (rates.CS * 3.0 * respFactor) - (rates.HK_PFK * 1.2)));
+      simData.growthRate = (0.1 + (simData.atpLevel / 100) * 0.35).toFixed(2);
+
+      // Render Updates
+      updateMetricsUI();
+      updateCharts(timeStep);
+      renderPathwayCanvas();
+    }
+
+    function detectBottlenecks(rates) {
+      // If Glycolysis is high but downstream conversion is low -> Bottleneck
+      const pykRate = rates.PYK || 0;
+      const pdcRate = rates.PDC_ADH || 0;
+      const hmgrRate = rates.HMGR || 0;
+
+      const banner = document.getElementById('bottleneckBanner');
+
+      if (pykRate > 4.0 && pdcRate < 1.5 && hmgrRate < 1.0) {
+        simData.bottleneck = 'PDC_ADH';
+        document.getElementById('bottleneckName').innerText = 'PDC/ADH Fermentation Route';
+        banner.classList.remove('hidden');
+      } else if (pykRate > 5.0 && rates.PDH < 1.0 && envState.mode === 'Aerobic') {
+        simData.bottleneck = 'PDH';
+        document.getElementById('bottleneckName').innerText = 'Pyruvate Dehydrogenase (Mito Import)';
+        banner.classList.remove('hidden');
+      } else {
+        simData.bottleneck = null;
+        banner.classList.add('hidden');
+      }
+    }
+
+    function startSimulationLoop() {
+      setInterval(stepSimulation, 300);
+    }
+
+    /* ==========================================================================
+       UI INTERACTION & CONTROLLERS
+       ========================================================================== */
+
+    function updateEnvConditions() {
+      envState.glucoseIn = parseFloat(document.getElementById('glucoseSlider').value);
+      envState.oxygen = parseFloat(document.getElementById('oxygenSlider').value);
+
+      document.getElementById('glucoseVal').innerText = `${envState.glucoseIn.toFixed(1)} mmol/h`;
+      document.getElementById('oxygenVal').innerText = `${envState.oxygen.toFixed(1)} mmol/h`;
+    }
+
+    function updateEnzymeExpr(enzId, val) {
+      const enz = PATHWAY_DATA.enzymes.find(e => e.id === enzId);
+      if (enz) {
+        enz.expr = parseFloat(val);
+        document.getElementById(`expr-val-${enzId}`).innerText = `${enz.expr}%`;
+      }
+    }
+
+    function toggleKO(enzId) {
+      const enz = PATHWAY_DATA.enzymes.find(e => e.id === enzId);
+      if (enz) {
+        enz.isKO = !enz.isKO;
+        renderEnzymeControls();
+        renderPathwayCanvas();
+      }
+    }
+
+    function resetEnzymes() {
+      PATHWAY_DATA.enzymes.forEach(e => {
+        e.isKO = false;
+        e.expr = 100;
+      });
+      renderEnzymeControls();
+      renderPathwayCanvas();
+    }
+
+    function toggleSimulation() {
+      isRunning = !isRunning;
+      const playIcon = document.getElementById('playIcon');
+      const playText = document.getElementById('playText');
+      if (isRunning) {
+        playIcon.className = 'fa-solid fa-pause';
+        playText.innerText = 'Pause';
+      } else {
+        playIcon.className = 'fa-solid fa-play';
+        playText.innerText = 'Resume';
+      }
+    }
+
+    function resetSimulation() {
+      timeStep = 0;
+      simData.substrates = { GLU: 10.0, G6P: 2.0, PYR: 1.5, LAC: 0.2, ETH: 0.1, MEV: 0.05, ACCOA_M: 1.0, CIT: 1.2 };
+      yieldChart.data.labels = [];
+      yieldChart.data.datasets.forEach(ds => ds.data = []);
+      energyChart.data.labels = [];
+      energyChart.data.datasets.forEach(ds => ds.data = []);
+      yieldChart.update();
+      energyChart.update();
+    }
+
+    function loadPreset(key) {
+      resetEnzymes();
+      if (key === 'wildtype') {
+        document.getElementById('glucoseSlider').value = 10;
+        document.getElementById('oxygenSlider').value = 8;
+      } else if (key === 'ethanol') {
+        document.getElementById('glucoseSlider').value = 18;
+        document.getElementById('oxygenSlider').value = 0.5; // Anaerobic
+        updateEnzymeExpr('PDC_ADH', 250);
+        toggleKO('LDH');
+      } else if (key === 'terpene') {
+        document.getElementById('glucoseSlider').value = 15;
+        document.getElementById('oxygenSlider').value = 6;
+        updateEnzymeExpr('HMGR', 280);
+        toggleKO('LDH');
+      } else if (key === 'lactate') {
+        document.getElementById('glucoseSlider').value = 16;
+        document.getElementById('oxygenSlider').value = 1.0;
+        updateEnzymeExpr('LDH', 220);
+        toggleKO('PDC_ADH');
+      }
+      updateEnvConditions();
+    }
+
+    function updateMetricsUI() {
+      document.getElementById('targetYieldMetric').innerText = `${simData.targetYield.toFixed(2)} g/L`;
+      document.getElementById('growthRateMetric').innerText = `${simData.growthRate} h⁻¹`;
+      document.getElementById('atpLevelMetric').innerText = `${simData.atpLevel.toFixed(0)}%`;
+    }
+
+    function initCharts() {
+      const ctx1 = document.getElementById('yieldChart').getContext('2d');
+      yieldChart = new Chart(ctx1, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Ethanol (g/L)', data: [], borderColor: '#06b6d4', borderWidth: 2, tension: 0.3, pointRadius: 0 },
+            { label: 'Terpene (g/L)', data: [], borderColor: '#a855f7', borderWidth: 2, tension: 0.3, pointRadius: 0 },
+            { label: 'Lactate (g/L)', data: [], borderColor: '#f43f5e', borderWidth: 1.5, borderDash: [3, 3], tension: 0.3, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { display: false },
+            y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+          },
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } }
+        }
+      });
+
+      const ctx2 = document.getElementById('energyChart').getContext('2d');
+      energyChart = new Chart(ctx2, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'ATP Level (%)', data: [], borderColor: '#f59e0b', borderWidth: 2, tension: 0.2, pointRadius: 0 },
+            { label: 'Pyruvate (mM)', data: [], borderColor: '#10b981', borderWidth: 1.5, tension: 0.2, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { display: false },
+            y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+          },
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } }
+        }
+      });
+    }
+
+    function updateCharts(t) {
+      if (yieldChart.data.labels.length > 30) {
+        yieldChart.data.labels.shift();
+        yieldChart.data.datasets.forEach(ds => ds.data.shift());
+        energyChart.data.labels.shift();
+        energyChart.data.datasets.forEach(ds => ds.data.shift());
+      }
+
+      const timeLabel = t.toFixed(1);
+      yieldChart.data.labels.push(timeLabel);
+      yieldChart.data.datasets[0].data.push(simData.substrates.ETH);
+      yieldChart.data.datasets[1].data.push(simData.substrates.MEV);
+      yieldChart.data.datasets[2].data.push(simData.substrates.LAC);
+      yieldChart.update('none');
+
+      energyChart.data.labels.push(timeLabel);
+      energyChart.data.datasets[0].data.push(simData.atpLevel);
+      energyChart.data.datasets[1].data.push(simData.substrates.PYR);
+      energyChart.update('none');
+    }
+
+    /* ==========================================================================
+       MODALS & EXPORT REPORT ENGINE
+       ========================================================================== */
+
+    function inspectNode(item, kind) {
+      const modal = document.getElementById('nodeDetailModal');
+      const title = document.getElementById('modalTitle');
+      const subtitle = document.getElementById('modalSubtitle');
+      const body = document.getElementById('modalBody');
+
+      if (kind === 'substrate') {
+        title.innerText = item.name;
+        subtitle.innerText = `KEGG Compound ID: ${item.kegg} | Loc: ${item.compartment}`;
+        body.innerHTML = `
+          <div class="grid grid-cols-2 gap-2 bg-slate-950 p-3 rounded-xl font-mono text-[11px]">
+            <div><span class="text-slate-500">Formula:</span> ${item.formula}</div>
+            <div><span class="text-slate-500">Conc:</span> ${simData.substrates[item.id].toFixed(3)} mM</div>
+            <div><span class="text-slate-500">Role:</span> ${item.type}</div>
+            <div><span class="text-slate-500">Zone:</span> ${item.compartment}</div>
+          </div>
+          <p class="text-slate-400 leading-relaxed">Central metabolite participating in kinetic reactions inside the ${item.compartment}. Flux depends on upstream substrate availability and enzyme expression.</p>
+        `;
+      } else {
+        title.innerText = item.name;
+        subtitle.innerText = `EC Code: ${item.code} | Type: ${item.type}`;
+        body.innerHTML = `
+          <div class="grid grid-cols-2 gap-2 bg-slate-950 p-3 rounded-xl font-mono text-[11px]">
+            <div><span class="text-slate-500">Vmax:</span> ${item.vmax} mmol/h</div>
+            <div><span class="text-slate-500">Km:</span> ${item.km} mM</div>
+            <div><span class="text-slate-500">Expression:</span> ${item.expr}%</div>
+            <div><span class="text-slate-500">Status:</span> ${item.isKO ? 'Knocked Out' : 'Active'}</div>
+          </div>
+          <p class="text-slate-400 leading-relaxed">${item.role}. Regulates conversion from <span class="text-cyan-400 font-bold">${item.from}</span> to <span class="text-teal-400 font-bold">${item.to}</span>.</p>
+        `;
+      }
+
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    function closeModal() {
+      document.getElementById('nodeDetailModal').classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    function openReportModal() {
+      const modal = document.getElementById('reportModal');
+      const content = document.getElementById('reportContent');
+
+      content.innerHTML = `
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2 font-mono">
+          <div class="text-cyan-400 font-bold">Strain Performance Snapshot:</div>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div>Specific Growth Rate: <span class="text-white">${simData.growthRate} h⁻¹</span></div>
+            <div>Target Yield: <span class="text-white">${simData.targetYield.toFixed(3)} g/L</span></div>
+            <div>Energy Pool Status: <span class="text-white">${simData.atpLevel.toFixed(0)}% ATP</span></div>
+            <div>Mode: <span class="text-white">${envState.mode}</span></div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="font-semibold text-slate-200">Engineering Recommendations:</h4>
+          <ul class="list-disc list-inside text-slate-400 space-y-1">
+            ${simData.bottleneck ? `<li class="text-rose-400"><strong>Overcome Bottleneck:</strong> Increase expression of ${simData.bottleneck} enzyme step to maximize downstream carbon flux.</li>` : ''}
+            <li>Knock out competing <strong>LDH pathway</strong> to prevent lactate byproduct yield loss during high glucose feeding.</li>
+            <li>Maintain optimal dissolved oxygen to balance NADH/NAD+ cofactor regeneration.</li>
+          </ul>
+        </div>
+      `;
+
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    function closeReportModal() {
+      document.getElementById('reportModal').classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    function toggleTutorial() {
+      document.getElementById('tutorialOverlay').classList.toggle('hidden');
+    }
+
+    function focusEnzymeControl() {
+      if (simData.bottleneck) {
+        const slider = document.getElementById(`slider-${simData.bottleneck}`);
+        if (slider) {
+          slider.scrollIntoView({ behavior: 'smooth' });
+          slider.classList.add('ring-2', 'ring-rose-500');
+          setTimeout(() => slider.classList.remove('ring-2', 'ring-rose-500'), 2000);
+        }
+      }
+    }
+
+    function exportConfig(format) {
+      const exportObj = {
+        timestamp: new Date().toISOString(),
+        bioreactor: envState,
+        enzymes: PATHWAY_DATA.enzymes.map(e => ({ name: e.name, expr: e.expr, isKO: e.isKO })),
+        results: { yield: simData.targetYield, growthRate: simData.growthRate }
+      };
+
+      if (format === 'json') {
+        const str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj, null, 2));
+        const anchor = document.createElement('a');
+        anchor.setAttribute("href", str);
+        anchor.setAttribute("download", "synbio_pathway_config.json");
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      } else {
+        let csv = "Enzyme,Expression,IsKO\n";
+        PATHWAY_DATA.enzymes.forEach(e => {
+          csv += `"${e.name}",${e.expr},${e.isKO}\n`;
+        });
+        const str = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+        const anchor = document.createElement('a');
+        anchor.setAttribute("href", str);
+        anchor.setAttribute("download", "kinetic_rates.csv");
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      }
+    }
+  </script>
+</body>
+</html>
